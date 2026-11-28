@@ -85,7 +85,7 @@ Python 3.10+ is the supported syntax floor. Local behavior was exercised on Pyth
 python -m pip install build setuptools wheel
 python scripts/verify.py
 python -m build --no-isolation
-python scripts/check_sdist.py dist/stridelens-0.1.1.tar.gz
+python scripts/check_sdist.py dist/stridelens-0.1.2.tar.gz
 ```
 
 Optional real-browser regression (fresh isolated contexts, no shared profile):
@@ -138,7 +138,7 @@ Expected: A missing input is rejected with a nonzero exit and no report is publi
 Evidence uses real CPU tensors, direct scalar-address oracles, known overlap/disjoint cases, malformed reports, CLI subprocesses, and optional real-browser checks. Conclusions are bounded by the enumeration budget; unknown is not treated as no overlap. This is not a profiler or a GPU measurement tool.
 
 ### Support status
-Version 0.1.1 supports Python 3.10+ and exact CPU strided float32 torch.Tensor inputs. Local behavior was exercised on Python 3.12.3 with torch 2.12.0+cpu; PyTorch is optional for rendering saved evidence. Maintenance is best-effort with no SLA.
+Version 0.1.2 supports Python 3.10+ and exact CPU strided float32 torch.Tensor inputs. Local behavior was exercised on Python 3.12.3 with torch 2.12.0+cpu; PyTorch is optional for rendering saved evidence. Maintenance is best-effort with no SLA.
 
 ### Limitations
 CUDA, sparse, quantized, meta, conjugate/negative, and tensor subclasses are unsupported. Defaults cap 32 tensors, 16 axes, and 4,096 enumerated elements per tensor. Names and shapes remain potentially sensitive metadata.
