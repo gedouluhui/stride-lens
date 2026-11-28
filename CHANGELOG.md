@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Pin build, setuptools and wheel versions in CI so no-isolation builds use the validated PEP 639 license metadata implementation on every supported Python lane.
+
 ## 0.1.2 — 2026-11-28
 
 - Align public governance, bilingual quickstarts, issue templates, documentation validation, and immutable CI Action pins.
