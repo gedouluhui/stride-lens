@@ -1,0 +1,16 @@
+# Changelog
+
+## Unreleased
+
+- Pin build, setuptools and wheel versions in CI so no-isolation builds use the validated PEP 639 license metadata implementation on every supported Python lane.
+
+## 0.1.2 — 2026-11-28
+
+- Align public governance, bilingual quickstarts, issue templates, documentation validation, and immutable CI Action pins.
+- Record producer provenance from the package version and expose pair evidence in an accessible visible table column.
+- Regenerate the public demo and release evidence for the current source.
+- Current source version. Publication status and supported environments are documented in [README.md](README.md).
+
+## 0.1.1
+
+- Current source version. Publication status and supported environments are documented in [README.md](README.md).
