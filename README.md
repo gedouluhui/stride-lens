@@ -24,8 +24,6 @@ Open `layout.html` locally. Select a tensor, click a logical element, or enter i
 From a checkout, in your own Python environment:
 
 ```sh
-python -m pip install .
-# Capture/demo requires PyTorch. If you do not already have it:
 python -m pip install '.[capture]'
 python -m stridelens demo --out demo.html --json demo.json
 ```
@@ -121,7 +119,7 @@ Show whether real CPU tensors share storage, actually overlap, or can be viewed,
 
 ### Install
 ```sh
-python -m pip install .
+python -m pip install '.[capture]'
 ```
 
 ### Success
@@ -140,7 +138,7 @@ Expected: A missing input is rejected with a nonzero exit and no report is publi
 Evidence uses real CPU tensors, direct scalar-address oracles, known overlap/disjoint cases, malformed reports, CLI subprocesses, and optional real-browser checks. Conclusions are bounded by the enumeration budget; unknown is not treated as no overlap. This is not a profiler or a GPU measurement tool.
 
 ### Support status
-Version 0.1.2 supports Python 3.10+ and exact CPU strided float32 torch.Tensor inputs. Local behavior was exercised on Python 3.12.3 with torch 2.12.0+cpu; PyTorch is optional for rendering saved evidence. Maintenance is best-effort with no SLA.
+Version 0.1.3 supports Python 3.10+ and exact CPU strided float32 torch.Tensor inputs. Local behavior was exercised on Python 3.12.3 with torch 2.12.0+cpu; PyTorch is optional for rendering saved evidence. Maintenance is best-effort with no SLA.
 
 ### Limitations
 CUDA, sparse, quantized, meta, conjugate/negative, and tensor subclasses are unsupported. Defaults cap 32 tensors, 16 axes, and 4,096 enumerated elements per tensor. Names and shapes remain potentially sensitive metadata.
