@@ -17,6 +17,11 @@ keywords = ["pytorch", "tensor", "strides", "debugging", "visualization"]
 capture = ["torch>=2.5,<3"]
 browser = ["playwright>=1.49,<2"]
 
+[project.urls]
+Homepage = "https://gedouluhui.github.io/stride-lens/demo.html"
+Documentation = "https://github.com/gedouluhui/stride-lens/blob/main/README.md"
+Issues = "https://github.com/gedouluhui/stride-lens/issues"
+
 [project.scripts]
 stridelens = "stridelens.__main__:main"
 
