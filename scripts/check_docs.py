@@ -87,6 +87,50 @@ def dependency_array(document: str, table: str, key: str) -> set[str]:
     return dependency_names(match.group(1)) if match else set()
 
 
+def install_target(arguments):
+    if arguments[:4] != ["python", "-m", "pip", "install"]:
+        raise ValueError("unsupported install command")
+    value_options = {
+        "-i", "--index-url", "--extra-index-url", "--trusted-host", "-f", "--find-links",
+        "--proxy", "--timeout", "--retries", "--cert", "--client-cert", "--cache-dir",
+        "--log", "--python", "--platform", "--python-version", "--implementation", "--abi",
+        "--root", "--target", "--prefix", "--report", "--config-settings", "-c",
+    }
+    flag_options = {"-U", "--upgrade", "--pre", "--no-cache-dir", "--user", "--compile", "--no-compile"}
+    targets = []
+    index = 4
+    while index < len(arguments):
+        value = arguments[index]
+        if value == "--":
+            targets.extend(arguments[index + 1:])
+            break
+        if value in ("-e", "--editable"):
+            index += 1
+            if index >= len(arguments):
+                raise ValueError("editable install requires a target")
+            targets.append(arguments[index])
+        elif value.startswith("--editable="):
+            targets.append(value.split("=", 1)[1])
+        elif value == "--no-deps" or value.startswith("--no-deps="):
+            raise ValueError("--no-deps would bypass the capture dependency")
+        elif value in value_options:
+            index += 1
+            if index >= len(arguments):
+                raise ValueError(f"{value} requires a value")
+        elif any(value.startswith(option + "=") for option in value_options if option.startswith("--")):
+            pass
+        elif value in flag_options:
+            pass
+        elif value.startswith("-"):
+            raise ValueError(f"unsupported pip option: {value}")
+        else:
+            targets.append(value)
+        index += 1
+    if len(targets) != 1:
+        raise ValueError("demo install must name exactly one local package target")
+    return targets[0]
+
+
 def check_install_contract(readme: str, pyproject: str) -> list[str]:
     """Ensure documented demo installs select the extra that supplies torch."""
     errors: list[str] = []
@@ -121,19 +165,23 @@ def check_install_contract(readme: str, pyproject: str) -> list[str]:
             except ValueError:
                 errors.append(f"invalid demo install command: {command}")
                 continue
-            if len(arguments) != 5:
+            try:
+                target = install_target(arguments)
+            except ValueError as exc:
+                errors.append(f"invalid demo install command: {exc}: {command}")
                 continue
-            target = arguments[-1]
             if target == ".":
                 errors.append(f"demo install does not select '.[capture]': {command}")
             elif target.startswith(".[") and target.endswith("]"):
-                selected = set(target[2:-1].split(","))
+                selected = {name.strip() for name in target[2:-1].split(",")}
                 missing = selected - extras.keys()
                 if missing:
                     errors.append(f"demo install selects undeclared extras: {', '.join(sorted(missing))}")
                 resolved = set().union(*(extras[name] for name in selected if name in extras))
                 if "capture" not in selected or "torch" not in resolved:
                     errors.append(f"demo install does not select '.[capture]': {command}")
+            else:
+                errors.append(f"demo install does not select '.[capture]': {command}")
     if not demo_sections:
         errors.append("missing demo quickstart install contract")
     return errors

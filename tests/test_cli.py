@@ -11,10 +11,11 @@ from test_report import sample
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run_cli(args, cwd, code=None):
+def run_cli(args, cwd, code=None, stdout=subprocess.PIPE):
     env = os.environ.copy(); env['PYTHONPATH'] = str(ROOT / 'src')
     command = [sys.executable, '-m', 'stridelens', *args] if code is None else [sys.executable, '-c', code, *args]
-    return subprocess.run(command, cwd=cwd, env=env, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=30)
+    return subprocess.run(command, cwd=cwd, env=env, stdout=stdout, stderr=subprocess.PIPE,
+                          text=True, encoding='utf-8', errors='replace', timeout=30)
 
 
 class CliTests(unittest.TestCase):
@@ -28,6 +29,29 @@ class CliTests(unittest.TestCase):
             result = run_cli(['render', 'in.json', '--out', 'out.html'], d, blocker)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertTrue(Path(d, 'out.html').is_file())
+
+    def test_version_preserves_normal_output_and_status(self):
+        from stridelens import __version__
+        with tempfile.TemporaryDirectory() as d:
+            result = run_cli(['--version'], d)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stderr, '')
+            self.assertEqual(result.stdout, f'stridelens {__version__}\n')
+
+    def test_closed_stdout_for_parser_output_is_controlled_error(self):
+        for args in (['--help'], ['--version'], ['demo', '--help'], ['render', '--help']):
+            with self.subTest(args=args), tempfile.TemporaryDirectory() as d:
+                read_fd, write_fd = os.pipe()
+                os.close(read_fd)
+                try:
+                    result = run_cli(args, d, stdout=write_fd)
+                finally:
+                    os.close(write_fd)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIsNone(result.stdout)
+                self.assertIn('stridelens: could not write stdout', result.stderr)
+                self.assertNotIn('Traceback', result.stderr)
+                self.assertNotIn('Exception ignored', result.stderr)
 
     def test_demo_makes_real_snapshot_and_preserves_existing_outputs(self):
         with tempfile.TemporaryDirectory() as d:
