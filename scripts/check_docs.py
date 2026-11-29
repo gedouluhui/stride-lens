@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import shlex
 import sys
 import urllib.parse
 from pathlib import Path
@@ -66,15 +67,89 @@ def local_target(raw: str) -> str | None:
     return target or None
 
 
+def dependency_names(requirements: str) -> set[str]:
+    names = set()
+    for requirement in re.findall(r"[\"']([^\"']+)[\"']", requirements):
+        match = re.match(r"\s*([A-Za-z0-9][A-Za-z0-9._-]*)", requirement)
+        if match:
+            names.add(re.sub(r"[-_.]+", "-", match.group(1)).lower())
+    return names
+
+
+def table_body(document: str, table: str) -> str:
+    match = re.search(rf"(?ms)^\[{re.escape(table)}\][ \t]*\n(.*?)(?=^\[|\Z)", document)
+    return match.group(1) if match else ""
+
+
+def dependency_array(document: str, table: str, key: str) -> set[str]:
+    body = table_body(document, table)
+    match = re.search(rf"(?ms)^[ \t]*{re.escape(key)}[ \t]*=[ \t]*\[(.*?)\]", body)
+    return dependency_names(match.group(1)) if match else set()
+
+
+def check_install_contract(readme: str, pyproject: str) -> list[str]:
+    """Ensure documented demo installs select the extra that supplies torch."""
+    errors: list[str] = []
+    core = dependency_array(pyproject, "project", "dependencies")
+    optional = table_body(pyproject, "project.optional-dependencies")
+    extras = {
+        match.group(1): dependency_names(match.group(2))
+        for match in re.finditer(r"(?ms)^[ \t]*([A-Za-z0-9._-]+)[ \t]*=[ \t]*\[(.*?)\]", optional)
+    }
+    if "torch" in core:
+        errors.append("torch must remain optional rather than a core dependency")
+    if "torch" not in extras.get("capture", set()):
+        errors.append("the capture extra must declare torch")
+
+    demo_sections = 0
+    for section in re.split(r"(?m)(?=^## )", readme):
+        if "python -m stridelens demo" not in section:
+            continue
+        demo_sections += 1
+        installs = []
+        for block in re.findall(r"(?ms)^```sh[ \t]*\n(.*?)^```[ \t]*$", section):
+            installs.extend(
+                line.strip()
+                for line in block.splitlines()
+                if line.strip().startswith("python -m pip install ")
+            )
+        if not installs:
+            errors.append("demo instructions must include a local package install")
+        for command in installs:
+            try:
+                arguments = shlex.split(command)
+            except ValueError:
+                errors.append(f"invalid demo install command: {command}")
+                continue
+            if len(arguments) != 5:
+                continue
+            target = arguments[-1]
+            if target == ".":
+                errors.append(f"demo install does not select '.[capture]': {command}")
+            elif target.startswith(".[") and target.endswith("]"):
+                selected = set(target[2:-1].split(","))
+                missing = selected - extras.keys()
+                if missing:
+                    errors.append(f"demo install selects undeclared extras: {', '.join(sorted(missing))}")
+                resolved = set().union(*(extras[name] for name in selected if name in extras))
+                if "capture" not in selected or "torch" not in resolved:
+                    errors.append(f"demo install does not select '.[capture]': {command}")
+    if not demo_sections:
+        errors.append("missing demo quickstart install contract")
+    return errors
+
+
 def main() -> int:
     errors: list[str] = []
     checked_links = 0
+    documents = {}
     for relative in REQUIRED_FILES:
         path = ROOT / relative
         if not path.is_file():
             errors.append(f"{relative}: missing required file")
             continue
         text = path.read_text(encoding="utf-8")
+        documents[relative] = text
         present = headings(text)
         for required in REQUIRED_HEADINGS.get(relative, []):
             if required not in present:
@@ -93,12 +168,19 @@ def main() -> int:
             candidate = (path.parent / target).resolve()
             if not candidate.exists():
                 errors.append(f"{relative}: broken local link {target!r}")
+    metadata = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    for relative in ("README.md", "README.zh-CN.md"):
+        if relative in documents:
+            errors.extend(
+                f"{relative}: {error}"
+                for error in check_install_contract(documents[relative], metadata)
+            )
     if errors:
         for error in errors:
             print(f"docs: {error}", file=sys.stderr)
         print(f"docs: FAILED ({len(errors)} errors)", file=sys.stderr)
         return 1
-    print(f"docs: OK ({len(REQUIRED_FILES)} files, {checked_links} local links)")
+    print(f"docs: OK ({len(REQUIRED_FILES)} files, {checked_links} local links, demo install contract)")
     return 0
 
 

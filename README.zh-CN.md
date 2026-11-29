@@ -9,7 +9,7 @@
 
 ### 安装
 ```sh
-python -m pip install .
+python -m pip install '.[capture]'
 ```
 
 ### 成功命令

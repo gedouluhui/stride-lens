@@ -67,6 +67,22 @@ class CliTests(unittest.TestCase):
             self.assertEqual(r.returncode, 2)
             self.assertNotIn('Traceback', r.stderr)
 
+    def test_closed_stdout_after_report_publication_exits_two_without_traceback(self):
+        close_stdout = (
+            "import os,runpy,sys\n"
+            "os.close(sys.stdout.fileno())\n"
+            "sys.argv=['stridelens']+sys.argv[1:]\n"
+            "runpy.run_module('stridelens',run_name='__main__')\n"
+        )
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, 'in.json').write_text(json.dumps(sample()), encoding='utf-8')
+            result = run_cli(['render', 'in.json', '--out', 'out.html'], d, close_stdout)
+            self.assertTrue(Path(d, 'out.html').is_file())
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertIn('stridelens:', result.stderr)
+            self.assertNotIn('Traceback', result.stderr)
+            self.assertNotIn('Exception ignored', result.stderr)
+
 
 if __name__ == '__main__':
     unittest.main()

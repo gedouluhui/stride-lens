@@ -24,8 +24,6 @@ Open `layout.html` locally. Select a tensor, click a logical element, or enter i
 From a checkout, in your own Python environment:
 
 ```sh
-python -m pip install .
-# Capture/demo requires PyTorch. If you do not already have it:
 python -m pip install '.[capture]'
 python -m stridelens demo --out demo.html --json demo.json
 ```
@@ -121,7 +119,7 @@ Show whether real CPU tensors share storage, actually overlap, or can be viewed,
 
 ### Install
 ```sh
-python -m pip install .
+python -m pip install '.[capture]'
 ```
 
 ### Success

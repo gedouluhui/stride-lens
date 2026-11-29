@@ -1,6 +1,7 @@
 """Offline command line interface."""
 import argparse
 import json
+import os
 from pathlib import Path
 import sys
 
@@ -43,7 +44,14 @@ def main(argv=None) -> int:
         if args.command == 'demo' and args.json_out:
             atomic_write(args.json_out, json.dumps(snapshot, indent=2, ensure_ascii=True, allow_nan=False) + '\n', overwrite=args.force)
         # Keep status ASCII-only for Windows consoles; supplied paths need not be echoed.
-        print('Report written. Open the HTML file locally; it makes no network requests.')
+        try:
+            print('Report written. Open the HTML file locally; it makes no network requests.')
+            sys.stdout.flush()
+        except OSError:
+            # Do not let interpreter shutdown retry a broken stdout flush and replace exit 2 with 120.
+            sys.stdout = open(os.devnull, 'w')
+            print('stridelens: could not write status to stdout', file=sys.stderr)
+            return 2
         return 0
     except (OSError, ValueError, TypeError, ImportError, RuntimeError, RecursionError) as exc:
         detail = str(exc).encode('ascii', 'backslashreplace').decode('ascii')
