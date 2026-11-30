@@ -8,6 +8,10 @@
 
 ## Unreleased
 
+- Generalize dense CPU capture, validation, and reporting from float32 to float16/bfloat16/float64, integer, and bool tensors using each tensor's recorded `element_size`.
+- Compute exact byte offsets and overlap for cross-dtype storage views and unaligned wrappers, while keeping sparse/meta/subclass rejection and `stridelens.snapshot.v1` rendering compatibility.
+- Add a real Linear + BatchNorm layout-only example, cross-dtype browser regressions, bilingual documentation, and CI coverage for `v*` tags.
+
 ## 0.1.2 — 2026-11-28
 
 - Align public governance, bilingual quickstarts, issue templates, documentation validation, and immutable CI Action pins.

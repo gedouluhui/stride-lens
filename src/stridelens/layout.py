@@ -45,10 +45,11 @@ def address_set_groups(tensors):
     seen = {}
     for tensor in tensors:
         name, region = tensor['name'], tensor['storage_id']
-        keys = [('sequence', region, offset_signature(tensor['shape'], tensor['strides_elements'],
-                                                      tensor['storage_offset_elements']))]
+        keys = [('sequence', region, tensor['element_size'],
+                 offset_signature(tensor['shape'], tensor['strides_elements'],
+                                   tensor['storage_offset_elements']))]
         if tensor['offsets_bytes'] is not None:
-            keys.append(('set', region, frozenset(tensor['offsets_bytes'])))
+            keys.append(('set', region, tensor['element_size'], frozenset(tensor['offsets_bytes'])))
         for key in keys:
             if key in seen:
                 parent[find(name)] = find(seen[key])

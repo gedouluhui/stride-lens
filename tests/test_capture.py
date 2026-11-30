@@ -105,9 +105,9 @@ class CaptureTests(unittest.TestCase):
         self.assertNotIn('C:/Users', text)
 
     def test_unsupported_tensor_kinds_rejected(self):
-        cases = [self.x.to(torch.float64), self.x.to(torch.int32),
-                 torch.nn.Parameter(self.x), self.x.to_sparse(),
-                 torch.empty((2, 2), device='meta'), [1., 2.]]
+        cases = [self.x.to(torch.complex64), torch.nn.Parameter(self.x), self.x.to_sparse(),
+                 torch.empty((2, 2), device='meta'), [1., 2.],
+                 torch.nested.nested_tensor([torch.ones(2), torch.ones(3)])]
         for t in cases:
             with self.subTest(kind=type(t)):
                 with self.assertRaises((TypeError, ValueError)):

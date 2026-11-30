@@ -28,6 +28,7 @@ def run(channel):
     x = torch.arange(4096, dtype=torch.float32).reshape(64, 64)
     snapshot = capture({'large': x, 'broadcast': x[:1, :4].expand(4, 4),
                         'empty': x[:0], 'scalar': torch.tensor(2.),
+                        'double view': x.view(torch.float64),
                         '</script><script>window.badLabel=true</script>': x[:1, :1]})
     artifacts = ROOT / 'artifacts'
     artifacts.mkdir(exist_ok=True)
@@ -86,7 +87,13 @@ def run(channel):
                         page.locator('#tensor-select').select_option(label='scalar')
                         field.fill(''); field.press('Enter')
                         require(prefix+'scalar', grid.locator('button').count() == 1 and page.locator('#index-error').inner_text() == '')
-                        page.locator('#tensor-select').select_option(index=4)
+                        page.locator('#tensor-select').select_option(label='double view')
+                        field.fill('63, 31'); field.press('Enter')
+                        require(prefix+'cross_dtype_address', page.locator('#address-result').inner_text() == 'S1 + 16376 B')
+                        require(prefix+'recorded_element_size', '8 bytes' in page.locator('#metadata').inner_text())
+                        require(prefix+'element_size_formula', '× 8 bytes' in page.locator('#formula').inner_text())
+                        require(prefix+'element_size_ribbon', '8-byte locations' in page.locator('#storage-note').inner_text())
+                        page.locator('#tensor-select').select_option(label='</script><script>window.badLabel=true</script>')
                         require(prefix+'unsafe_label_is_text', page.evaluate('window.badLabel === undefined'))
                         page.locator('#tensor-select').select_option(label='broadcast')
                         field.fill('3, 3'); field.press('Enter')

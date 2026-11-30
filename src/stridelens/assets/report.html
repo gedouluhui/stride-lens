@@ -30,7 +30,7 @@ const tensor=()=>snapshot.tensors[current];
 const coordinates=(flat,shape)=>{const a=Array(shape.length).fill(0);for(let i=shape.length-1;i>=0;i--){a[i]=flat%shape[i];flat=Math.floor(flat/shape[i])}return a};
 const offset=(t,index)=>(t.storage_offset_elements+index.reduce((sum,n,i)=>sum+n*t.strides_elements[i],0))*t.element_size;
 const arrayText=a=>'['+a.join(', ')+']';
-$('runtime').textContent='PyTorch '+snapshot.producer.torch+' · CPU / float32';
+$('runtime').textContent='PyTorch '+snapshot.producer.torch+' · CPU / dense';
 snapshot.tensors.forEach((t,i)=>{const o=el('option',t.name);o.value=String(i);$('tensor-select').append(o);const b=el('button',undefined,'tensor-item');b.type='button';b.append(el('strong',t.name),el('small',arrayText(t.shape)+' · '+t.storage_id));b.onclick=()=>select(i);$('tensor-list').append(b)});
 function select(i){current=i;pageIndex=0;chosen=tensor().shape.map(()=>0);$('tensor-select').value=String(i);Array.from($('tensor-list').children).forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));$('index-error').textContent='';render()}
 function render(){
@@ -39,6 +39,7 @@ function render(){
   $('layout-badge').textContent=t.contiguous?'contiguous':'strided layout';
   $('metadata').replaceChildren();
   [['Shape',arrayText(t.shape)],['Stride · elements',arrayText(t.strides_elements)],
+   ['Element size',t.element_size+' bytes'],
    ['Storage region',t.storage_id+' / '+t.storage_nbytes+' B'],
    ['Storage offset',t.storage_offset_elements+' elements']].forEach(([k,v])=>{
     const d=el('dl');d.append(el('dt',k),el('dd',v));$('metadata').append(d);
@@ -88,9 +89,9 @@ function renderGrid(){
   }
   if(!t.numel)$('logical-grid').append(el('p','No logical elements to map.','subtle'));
 }
-function trace(){const t=tensor(),off=offset(t,chosen);if(!t.numel){$('formula').textContent='No element address for an empty tensor.';$('address-result').textContent='0 addressed bytes';$('alias-note').textContent='';$('storage-ribbon').replaceChildren();$('storage-note').textContent='Empty view';return}const terms=chosen.map((n,i)=>n+'×'+t.strides_elements[i]);$('formula').textContent='('+t.storage_offset_elements+(terms.length?' + '+terms.join(' + '):'')+') × 4 bytes';$('address-result').textContent=t.storage_id+' + '+off+' B';const hits=t.offsets_bytes===null?null:t.offsets_bytes.filter(v=>v===off).length;$('alias-note').textContent=hits===null?'Repeated logical locations are unknown: enumeration budget exceeded.':hits+' logical '+(hits===1?'element addresses':'elements address')+' this location.';
+function trace(){const t=tensor(),off=offset(t,chosen);if(!t.numel){$('formula').textContent='No element address for an empty tensor.';$('address-result').textContent='0 addressed bytes';$('alias-note').textContent='';$('storage-ribbon').replaceChildren();$('storage-note').textContent='Empty view';return}const terms=chosen.map((n,i)=>n+'×'+t.strides_elements[i]);$('formula').textContent='('+t.storage_offset_elements+(terms.length?' + '+terms.join(' + '):'')+') × '+t.element_size+' bytes';$('address-result').textContent=t.storage_id+' + '+off+' B';const hits=t.offsets_bytes===null?null:t.offsets_bytes.filter(v=>v===off).length;$('alias-note').textContent=hits===null?'Repeated logical locations are unknown: enumeration budget exceeded.':hits+' logical '+(hits===1?'element addresses':'elements address')+' this location.';
 Array.from($('logical-grid').querySelectorAll('button')).forEach(b=>{const selected=b.dataset.index===JSON.stringify(chosen);b.classList.toggle('selected',selected);b.classList.toggle('alias',Number(b.dataset.offset)===off);b.setAttribute('aria-pressed',String(selected));b.tabIndex=selected?0:-1});
-$('storage-ribbon').replaceChildren();const slots=Math.ceil(t.storage_nbytes/4),start=Math.max(0,Math.floor(off/4)-10),end=Math.min(slots,start+32),used=new Set(t.offsets_bytes||[]);$('storage-note').textContent='4-byte locations · '+t.storage_nbytes+' B region';for(let i=start;i<end;i++){const n=el('div','+'+(i*4),'slot');if(used.has(i*4))n.classList.add('used');if(i*4===off)n.classList.add('active');n.title='Storage-relative byte offset '+i*4;$('storage-ribbon').append(n)}}
+$('storage-ribbon').replaceChildren();const width=t.element_size,slots=Math.ceil(t.storage_nbytes/width),start=Math.max(0,Math.floor(off/width)-10),end=Math.min(slots,start+32),used=new Set(t.offsets_bytes||[]);$('storage-note').textContent=width+'-byte locations · '+t.storage_nbytes+' B region';for(let i=start;i<end;i++){const n=el('div','+'+(i*width),'slot');if(used.has(i*width))n.classList.add('used');if(i*width===off)n.classList.add('active');n.title='Storage-relative byte offset '+i*width;$('storage-ribbon').append(n)}}
 $('tensor-select').onchange=e=>select(Number(e.target.value));$('index-form').onsubmit=e=>{e.preventDefault();const t=tensor(),raw=$('index-input').value.trim(),parts=raw===''?[]:raw.split(',').map(x=>x.trim());if(parts.length!==t.shape.length||parts.some((v,i)=>!/^\d+$/.test(v)||!Number.isSafeInteger(Number(v))||Number(v)>=t.shape[i])){$('index-error').textContent='Enter '+t.shape.length+' in-range indices for shape '+arrayText(t.shape)+'.';return}chooseIndex(parts.map(Number))};$('page-prev').onclick=()=>changePage(-1);$('page-next').onclick=()=>changePage(1);$('download-json').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'}));const a=el('a');a.href=u;a.download='stridelens-snapshot.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000)};select(0);
 </script>
 </body>
