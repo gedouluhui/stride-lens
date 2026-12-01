@@ -1,14 +1,53 @@
+import json
 from pathlib import Path, PurePosixPath
+import re
 import subprocess
 import sys
 import tarfile
 import tempfile
 import unittest
+try:
+    import tomllib
+except ImportError:
+    import tomli as tomllib
 
+import stridelens
 from scripts import check_docs, check_sdist
 from scripts.check_docs import check_install_contract
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+class ReleaseMetadataTests(unittest.TestCase):
+    def test_release_metadata_runtime_docs_and_demo_match_current_version(self):
+        project = tomllib.loads((ROOT / 'pyproject.toml').read_text(encoding='utf-8'))['project']
+        version = project['version']
+        self.assertEqual(stridelens.__version__, version)
+        self.assertEqual(project['dependencies'], [])
+        self.assertIn('torch', project['optional-dependencies']['capture'][0])
+        self.assertEqual(project['urls']['Homepage'],
+                         f'https://github.com/gedouluhui/stride-lens/releases/tag/v{version}')
+        command = ('python -m pip install "https://github.com/gedouluhui/stride-lens/'
+                   f'releases/download/v{version}/stridelens-{version}-py3-none-any.whl"')
+        for name in ('README.md', 'README.zh-CN.md'):
+            with self.subTest(name=name):
+                text = (ROOT / name).read_text(encoding='utf-8')
+                self.assertIn(command, text)
+                self.assertIn("python -m pip install '.[capture]'", text)
+                self.assertIn('torch>=2.5,<3', text)
+        readme = (ROOT / 'README.md').read_text(encoding='utf-8')
+        self.assertIn(f'python scripts/check_sdist.py dist/stridelens-{version}.tar.gz', readme)
+        snapshot = json.loads((ROOT / 'docs/demo.json').read_text(encoding='utf-8'))
+        self.assertEqual(snapshot['producer']['version'], version)
+        html = (ROOT / 'docs/demo.html').read_text(encoding='utf-8')
+        embedded = re.search(r'<script id="snapshot-data" type="application/json">(.*?)</script>', html, re.S)
+        self.assertIsNotNone(embedded)
+        self.assertEqual(json.loads(embedded.group(1))['producer']['version'], version)
+        changelog = (ROOT / 'CHANGELOG.md').read_text(encoding='utf-8')
+        self.assertIn('## Unreleased', changelog)
+        self.assertIn(f'## {version} — 2026-11-30', changelog)
+
+
 PYPROJECT = """[project]
 dependencies = []
 

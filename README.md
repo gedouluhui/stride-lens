@@ -19,6 +19,34 @@ write_report(report, "layout.html")
 
 Open `layout.html` locally. Select a tensor, click a logical element, or enter its index. All addresses are relative to anonymous storage regions; tensor values and raw process addresses are not exported.
 
+## Install
+
+### Install from GitHub Release
+
+```sh
+python -m pip install "https://github.com/gedouluhui/stride-lens/releases/download/v0.2.0/stridelens-0.2.0-py3-none-any.whl"
+```
+
+Requires Python 3.10+. The wheel has no runtime dependencies; this command installs the wheel attached to the v0.2.0 GitHub Release. No PyPI publication is claimed.
+
+Capturing live tensors requires the optional PyTorch dependency. Install the CPU build separately:
+
+```sh
+python -m pip install "torch>=2.5,<3" --index-url https://download.pytorch.org/whl/cpu
+```
+
+PyTorch remains optional when rendering saved evidence. For browser checks, the separate `browser` extra remains available.
+
+### Install from a source checkout (alternative)
+
+```sh
+git clone https://github.com/gedouluhui/stride-lens.git
+cd stride-lens
+python -m pip install '.[capture]'
+```
+
+The `capture` extra installs the optional CPU-compatible PyTorch dependency.
+
 ## Try it
 
 From a checkout, in your own Python environment:
@@ -96,7 +124,7 @@ Python 3.10+ is the supported syntax floor. Local behavior was exercised on Pyth
 python -m pip install build setuptools wheel
 python scripts/verify.py
 python -m build --no-isolation
-python scripts/check_sdist.py dist/stridelens-0.1.3.tar.gz
+python scripts/check_sdist.py dist/stridelens-0.2.0.tar.gz
 python examples/linear_batchnorm.py --out linear-batchnorm.html --json linear-batchnorm.json
 ```
 
@@ -150,7 +178,7 @@ Expected: A missing input is rejected with a nonzero exit and no report is publi
 Evidence uses real CPU tensors, direct scalar-address oracles, known overlap/disjoint cases, malformed reports, CLI subprocesses, and optional real-browser checks. Conclusions are bounded by the enumeration budget; unknown is not treated as no overlap. This is not a profiler or a GPU measurement tool.
 
 ### Support status
-Version 0.1.3 supports Python 3.10+ and exact CPU strided torch.Tensor inputs for float16/bfloat16/float32/float64, integer, and bool dtypes. Local behavior was exercised on Python 3.12.3 with torch 2.12.0+cpu; PyTorch is optional for rendering saved evidence. Maintenance is best-effort with no SLA.
+Version 0.2.0 supports Python 3.10+ and exact CPU strided torch.Tensor inputs for float16/bfloat16/float32/float64, integer, and bool dtypes. Local behavior was exercised on Python 3.12.3 with torch 2.12.0+cpu; PyTorch is optional for rendering saved evidence. Maintenance is best-effort with no SLA.
 
 ### Limitations
 CUDA, sparse, quantized, meta, complex/float8, conjugate/negative, and tensor subclasses are unsupported. Defaults cap 32 tensors, 16 axes, and 4,096 enumerated elements per tensor. Names and shapes remain potentially sensitive metadata.
