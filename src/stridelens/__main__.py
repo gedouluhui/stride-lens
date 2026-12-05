@@ -2,8 +2,8 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import sys
+from pathlib import Path
 
 from . import __version__
 from .report import atomic_write, write_report

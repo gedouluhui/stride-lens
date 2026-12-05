@@ -1,13 +1,13 @@
 import copy
-from html.parser import HTMLParser
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from html.parser import HTMLParser
+from pathlib import Path
 
 try:
-    from stridelens.schema import validate_snapshot
     from stridelens.report import render_html, write_report
+    from stridelens.schema import validate_snapshot
 except ModuleNotFoundError:
     validate_snapshot = render_html = write_report = None
 

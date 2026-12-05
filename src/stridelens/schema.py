@@ -1,8 +1,9 @@
 """Bounded structural and arithmetic validation; does not import a tensor runtime."""
-from itertools import combinations, product
 import json
 import math
 import re
+from itertools import combinations, product
+
 from .layout import address_set_groups, offset_signature
 
 MAX_JSON_BYTES = 4 * 1024 * 1024
@@ -33,16 +34,32 @@ def _vector(value, label, low=0):
 
 
 def _bounds(t):
-    start = t['storage_offset_elements'] * 4
-    end = start if not t['numel'] else start + sum((n-1)*s for n,s in zip(t['shape'], t['strides_elements'])) * 4 + 4
+    start = t['storage_offset_elements'] * t['element_size']
+    end = start if not t['numel'] else start + sum((n-1)*s for n,s in zip(t['shape'], t['strides_elements'], strict=False)) * t['element_size'] + t['element_size']
     return start, end
+
+
+def _overlap_bytes(a, b):
+    """Exact intersection of two enumerated, storage-relative byte-interval sets."""
+    left = sorted(set(a['offsets_bytes']))
+    right = sorted(set(b['offsets_bytes']))
+    i = j = count = 0
+    while i < len(left) and j < len(right):
+        a_end = left[i] + a['element_size']
+        b_end = right[j] + b['element_size']
+        count += max(0, min(a_end, b_end) - max(left[i], right[j]))
+        if a_end <= b_end:
+            i += 1
+        if b_end <= a_end:
+            j += 1
+    return count
 
 
 def _contiguous(shape, strides):
     if 0 in shape:
         return True
     expected = 1
-    for n, stride in reversed(list(zip(shape, strides))):
+    for n, stride in reversed(list(zip(shape, strides, strict=False))):
         if n != 1:
             if stride != expected:
                 return False
@@ -58,14 +75,14 @@ def _tensor(t, limit):
     _require(len(t['shape']) == len(t['strides_elements']), 'shape/stride rank mismatch')
     for key in ('storage_offset_elements', 'storage_nbytes', 'numel', 'element_size'):
         _integer(t[key], key)
-    _require(t['element_size'] == 4, 'only float32 byte layouts are supported')
+    _require(t['element_size'] in (1, 2, 4, 8), 'unsupported element size')
     _require(t['numel'] == math.prod(t['shape']), 'element count mismatch')
     _require(type(t['contiguous']) is bool, 'contiguous must be a boolean')
     _require(t['contiguous'] == _contiguous(t['shape'], t['strides_elements']), 'contiguity contradicts shape/strides')
     _require(type(t['storage_id']) is str and re.fullmatch(r'S(?:[1-9]|[12][0-9]|3[0-2])', t['storage_id']), 'invalid storage id')
-    _integer(t['storage_offset_elements'] * 4, 'byte offset')
+    _integer(t['storage_offset_elements'] * t['element_size'], 'byte offset')
     if t['numel']:
-        end = (t['storage_offset_elements'] + sum((n-1)*s for n,s in zip(t['shape'], t['strides_elements']))) * 4 + 4
+        end = (t['storage_offset_elements'] + sum((n-1)*s for n,s in zip(t['shape'], t['strides_elements'], strict=False))) * t['element_size'] + t['element_size']
         _integer(end, 'byte extent')
         _require(end <= t['storage_nbytes'], 'layout outside storage')
     _require(type(t['enumeration']) is str, 'enumeration must be a string')
@@ -75,20 +92,20 @@ def _tensor(t, limit):
         _require(type(offsets) is list and len(offsets) == t['numel'], 'offset count mismatch')
         for x in offsets:
             _integer(x, 'offset')
-        expected = [(t['storage_offset_elements'] + sum(i*s for i,s in zip(index, t['strides_elements']))) * 4
+        expected = [(t['storage_offset_elements'] + sum(i*s for i,s in zip(index, t['strides_elements'], strict=False))) * t['element_size']
                     for index in (product(*(range(n) for n in t['shape'])) if t['numel'] else ())]
         _require(offsets == expected, 'offset arithmetic mismatch')
-        unique = len(set(offsets)) * 4
+        unique = len(set(offsets)) * t['element_size']
         _integer(t['unique_bytes'], 'unique bytes')
         _require(t['unique_bytes'] == unique, 'unique byte count mismatch')
-        _require(type(t['internal_overlap']) is bool and t['internal_overlap'] == (unique < t['numel'] * 4), 'internal overlap mismatch')
+        _require(type(t['internal_overlap']) is bool and t['internal_overlap'] == (unique < t['numel'] * t['element_size']), 'internal overlap mismatch')
     else:
         _require(t['enumeration'] == 'budget_exceeded', 'large layout must report its budget')
         _require(all(t[k] is None for k in ('offsets_bytes', 'unique_bytes', 'internal_overlap')), 'unknown layout must not report exact metrics')
     axes = [i for i,n in enumerate(t['shape']) if n > 1]
     expected_barriers = [{'left_axis': a, 'right_axis': b, 'left_stride': t['strides_elements'][a],
                           'required_stride': t['strides_elements'][b] * t['shape'][b]}
-                         for a,b in zip(axes, axes[1:])
+                         for a,b in zip(axes, axes[1:], strict=False)
                          if t['strides_elements'][a] != t['strides_elements'][b] * t['shape'][b]]
     _require(type(t['merge_barriers']) is list and len(t['merge_barriers']) <= 15, 'invalid merge barriers')
     for b in t['merge_barriers']:
@@ -114,7 +131,8 @@ def validate_snapshot(snapshot: dict) -> None:
     _require(type(snapshot['limits']['max_tensors']) is int and snapshot['limits']['max_tensors'] == 32, 'invalid tensor cap')
     tensors = snapshot['tensors']
     _require(type(tensors) is list and 1 <= len(tensors) <= 32, 'invalid tensor list')
-    by_name, regions = {}, {}
+    by_name: dict[str, dict] = {}
+    regions: dict[object, int] = {}
     for t in tensors:
         _tensor(t, limit)
         _require(t['name'] not in by_name, 'duplicate tensor name')
@@ -143,7 +161,7 @@ def validate_snapshot(snapshot: dict) -> None:
         else:
             _integer(count, 'overlap bytes')
             _require((count > 0) == (p['overlap'] == 'yes'), 'overlap count/status mismatch')
-            caps = [t['unique_bytes'] if t['unique_bytes'] is not None else t['numel'] * 4 for t in (a, b)]
+            caps = [t['unique_bytes'] if t['unique_bytes'] is not None else t['numel'] * t['element_size'] for t in (a, b)]
             _require(count <= min(caps), 'overlap count exceeds addressed bytes')
             _require(p['basis'] != 'budget_exceeded', 'exact result cannot use unknown basis')
             if p['basis'] in ('empty', 'disjoint_bounds'):
@@ -157,16 +175,16 @@ def validate_snapshot(snapshot: dict) -> None:
             if p['basis'] == 'enumerated_bytes':
                 _require(a['offsets_bytes'] is not None and b['offsets_bytes'] is not None, 'enumeration missing')
             if p['same_storage_region'] and a['offsets_bytes'] is not None and b['offsets_bytes'] is not None:
-                exact = len(set(a['offsets_bytes']) & set(b['offsets_bytes'])) * 4
+                exact = _overlap_bytes(a, b)
                 _require(count == exact, 'same-region overlap arithmetic mismatch')
     groups = address_set_groups(tensors)
-    exact_relations = {}
+    exact_relations: dict[tuple[int, int], tuple[str, object]] = {}
     for pair in pairs:
         if pair['overlap'] == 'unknown':
             continue
-        key = tuple(sorted((groups[pair['a']], groups[pair['b']])))
+        pair_key = tuple(sorted((groups[pair['a']], groups[pair['b']])))
         evidence = (pair['overlap'], pair['overlap_bytes'])
-        _require(exact_relations.setdefault(key, evidence) == evidence,
+        _require(exact_relations.setdefault(pair_key, evidence) == evidence,
                  'equivalent address sets have contradictory pair evidence')
     views = snapshot['views']
     _require(type(views) is list and len(views) <= len(tensors), 'invalid views')
@@ -189,16 +207,16 @@ def validate_snapshot(snapshot: dict) -> None:
             source = by_name[v['tensor']]
             _require(math.prod(v['result_shape']) == source['numel'], 'view element mismatch')
             _require(len(v['requested_shape']) == len(v['result_shape']), 'view/request rank mismatch')
-            _require(all(want == -1 or want == got for want,got in zip(v['requested_shape'], v['result_shape'])), 'view result differs from request')
+            _require(all(want == -1 or want == got for want,got in zip(v['requested_shape'], v['result_shape'], strict=False)), 'view result differs from request')
             if source['numel']:
-                end = (source['storage_offset_elements'] + sum((n-1)*s for n,s in zip(v['result_shape'], v['result_strides']))) * 4 + 4
+                end = (source['storage_offset_elements'] + sum((n-1)*s for n,s in zip(v['result_shape'], v['result_strides'], strict=False))) * source['element_size'] + source['element_size']
                 _integer(end, 'view byte extent')
                 _require(end <= source['storage_nbytes'], 'view result outside storage')
             _require(offset_signature(source['shape'], source['strides_elements'], source['storage_offset_elements']) ==
                      offset_signature(v['result_shape'], v['result_strides'], source['storage_offset_elements']),
                      'view changes logical byte addresses')
             if source['offsets_bytes'] is not None:
-                result_offsets = [(source['storage_offset_elements'] + sum(i*s for i,s in zip(index, v['result_strides']))) * 4
+                result_offsets = [(source['storage_offset_elements'] + sum(i*s for i,s in zip(index, v['result_strides'], strict=False))) * source['element_size']
                                   for index in (product(*(range(n) for n in v['result_shape'])) if source['numel'] else ())]
                 _require(result_offsets == source['offsets_bytes'], 'view changes logical byte addresses')
         else:

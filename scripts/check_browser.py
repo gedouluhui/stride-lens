@@ -6,9 +6,9 @@ installed browser with --channel msedge. A missing runtime is an error, not a sk
 import argparse
 import hashlib
 import json
-from pathlib import Path
 import sys
 import tempfile
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT / 'src'))
 def run(channel):
     import torch
     from playwright.sync_api import sync_playwright
+
     from stridelens import capture, write_report
 
     checks = []
@@ -28,6 +29,7 @@ def run(channel):
     x = torch.arange(4096, dtype=torch.float32).reshape(64, 64)
     snapshot = capture({'large': x, 'broadcast': x[:1, :4].expand(4, 4),
                         'empty': x[:0], 'scalar': torch.tensor(2.),
+                        'double view': x.view(torch.float64),
                         '</script><script>window.badLabel=true</script>': x[:1, :1]})
     artifacts = ROOT / 'artifacts'
     artifacts.mkdir(exist_ok=True)
@@ -46,8 +48,8 @@ def run(channel):
                                                   reduced_motion='no-preference', accept_downloads=True)
                     page = context.new_page()
                     errors, external = [], []
-                    page.on('pageerror', lambda error: errors.append(str(error)))
-                    page.on('request', lambda req: external.append(req.url) if req.url.startswith(('http:', 'https:')) else None)
+                    page.on('pageerror', lambda error, sink=errors: sink.append(str(error)))
+                    page.on('request', lambda req, sink=external: sink.append(req.url) if req.url.startswith(('http:', 'https:')) else None)
                     try:
                         page.goto(report.as_uri())
                         prefix = str(width) + ':'
@@ -86,7 +88,13 @@ def run(channel):
                         page.locator('#tensor-select').select_option(label='scalar')
                         field.fill(''); field.press('Enter')
                         require(prefix+'scalar', grid.locator('button').count() == 1 and page.locator('#index-error').inner_text() == '')
-                        page.locator('#tensor-select').select_option(index=4)
+                        page.locator('#tensor-select').select_option(label='double view')
+                        field.fill('63, 31'); field.press('Enter')
+                        require(prefix+'cross_dtype_address', page.locator('#address-result').inner_text() == 'S1 + 16376 B')
+                        require(prefix+'recorded_element_size', '8 bytes' in page.locator('#metadata').inner_text())
+                        require(prefix+'element_size_formula', '× 8 bytes' in page.locator('#formula').inner_text())
+                        require(prefix+'element_size_ribbon', '8-byte locations' in page.locator('#storage-note').inner_text())
+                        page.locator('#tensor-select').select_option(label='</script><script>window.badLabel=true</script>')
                         require(prefix+'unsafe_label_is_text', page.evaluate('window.badLabel === undefined'))
                         page.locator('#tensor-select').select_option(label='broadcast')
                         field.fill('3, 3'); field.press('Enter')

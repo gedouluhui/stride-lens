@@ -1,9 +1,11 @@
 """Budget-independent mapping checks, with a separate index-enumeration oracle."""
-from itertools import product
 import unittest
+from itertools import product
 
 import torch
+
 from stridelens import capture, validate_snapshot
+
 try:
     from stridelens.layout import offset_signature
 except ModuleNotFoundError:
@@ -61,7 +63,7 @@ class QualityR3(unittest.TestCase):
             for shape in product((0, 1, 2, 3), repeat=rank):
                 for strides in product((0, 1, 2, 3), repeat=rank):
                     for offset in (0, 2):
-                        seq = tuple(offset + sum(i*s for i,s in zip(index, strides))
+                        seq = tuple(offset + sum(i*s for i,s in zip(index, strides, strict=False))
                                     for index in product(*(range(n) for n in shape)))
                         sig = offset_signature(shape, strides, offset)
                         self.assertEqual(sequence_to_signature.setdefault(seq, sig), sig,

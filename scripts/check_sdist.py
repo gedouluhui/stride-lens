@@ -1,15 +1,15 @@
 """Check actual source-archive contents without extracting or executing them."""
 import argparse
-from pathlib import Path, PurePosixPath
 import sys
 import tarfile
+from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = ('LICENSE', 'README.md', 'README.zh-CN.md', 'SECURITY.md', 'CONTRIBUTING.md',
             'CODE_OF_CONDUCT.md', 'CHANGELOG.md', '.github/ISSUE_TEMPLATE/bug_report.md',
             '.github/ISSUE_TEMPLATE/feature_request.md', 'pyproject.toml', 'MANIFEST.in',
             'scripts/verify.py', 'scripts/check_sdist.py', 'scripts/check_docs.py', 'scripts/check_browser.py',
-            'docs/demo.html', 'docs/demo.json')
+            'examples/linear_batchnorm.py', 'docs/demo.html', 'docs/demo.json')
 
 
 def check(archive):
