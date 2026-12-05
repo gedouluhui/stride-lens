@@ -1,7 +1,8 @@
 """Read-only CPU tensor layout capture. Process addresses never enter the snapshot."""
+import math
 from collections.abc import Mapping, Sequence
 from itertools import combinations, product
-import math
+from typing import Any, cast
 
 SAFE_INT = (1 << 53) - 1
 
@@ -26,7 +27,7 @@ def _barriers(shape, strides):
     axes = [i for i, size in enumerate(shape) if size > 1]
     return [{'left_axis': a, 'right_axis': b, 'left_stride': strides[a],
              'required_stride': strides[b] * shape[b]}
-            for a, b in zip(axes, axes[1:]) if strides[a] != strides[b] * shape[b]]
+            for a, b in zip(axes, axes[1:], strict=False) if strides[a] != strides[b] * shape[b]]
 
 
 def capture(tensors: Mapping[str, object], *, max_elements: int = 4096,
@@ -62,10 +63,16 @@ def capture(tensors: Mapping[str, object], *, max_elements: int = 4096,
     # dense strided storage semantics. Their availability is optional across the supported floor.
     supported_dtypes.update(dtype for name in ('uint16', 'uint32', 'uint64')
                             if (dtype := getattr(torch, name, None)) is not None)
-    regions, rows, internals, views = {}, [], [], []
+    regions: dict = {}
+    rows: list = []
+    internals: list = []
+    views: list = []
     for name, tensor in items:
         if type(tensor) is not torch.Tensor:
             raise TypeError('only exact torch.Tensor is supported; explicitly detach Parameters')
+        # `type(...) is` does not narrow for a type checker, and torch is an optional
+        # import here, so the exact-type guard above is the only runtime proof we have.
+        tensor = cast(Any, tensor)
         if (tensor.device.type != 'cpu' or tensor.layout != torch.strided or tensor.is_nested
                 or tensor.dtype not in supported_dtypes or tensor.is_conj() or tensor.is_neg()):
             raise ValueError('only ordinary CPU strided floating-point, integer, or bool tensors are supported')
@@ -84,12 +91,12 @@ def capture(tensors: Mapping[str, object], *, max_elements: int = 4096,
         sid = regions.setdefault(region, f'S{len(regions) + 1}')
         lo = _natural(offset * element_size, 'byte offset')
         hi = lo if numel == 0 else _natural(
-            (offset + sum((n - 1) * s for n, s in zip(shape, strides))) * element_size + element_size,
+            (offset + sum((n - 1) * s for n, s in zip(shape, strides, strict=False))) * element_size + element_size,
             'byte extent')
         if numel and hi > nbytes:
             raise ValueError('tensor extent lies outside its reported storage')
         if numel <= max_elements:
-            offsets = [(offset + sum(i * s for i, s in zip(index, strides))) * element_size
+            offsets = [(offset + sum(i * s for i, s in zip(index, strides, strict=False))) * element_size
                        for index in (product(*(range(n) for n in shape)) if numel else ())]
             byte_set = {pointer + start + byte for start in offsets for byte in range(element_size)}
             unique = len(byte_set)

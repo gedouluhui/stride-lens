@@ -2,16 +2,16 @@
 import copy
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 import torch
+from test_report import DataScript, sample
 
 from stridelens import capture, render_html, validate_snapshot
-from test_report import DataScript, sample
 
 ROOT = Path(__file__).resolve().parents[1]
 EXTENDED_UNSIGNED = tuple(dtype for name in ('uint16', 'uint32', 'uint64')
@@ -167,8 +167,7 @@ class LinearBatchNormExampleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             result = subprocess.run(
                 [sys.executable, str(script), '--out', 'model.html', '--json', 'model.json'],
-                cwd=directory, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                text=True, encoding='utf-8', errors='replace', timeout=30,
+                cwd=directory, env=env, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=30,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             snapshot = json.loads(Path(directory, 'model.json').read_text(encoding='utf-8'))

@@ -1,19 +1,21 @@
 import json
-from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import sys
 import tarfile
 import tempfile
 import unittest
+from pathlib import Path, PurePosixPath
+
 try:
     import tomllib
 except ImportError:
     import tomli as tomllib
 
-import stridelens
 from scripts import check_docs, check_sdist
 from scripts.check_docs import check_install_contract
+
+import stridelens
 
 ROOT = Path(__file__).resolve().parents[1]
 

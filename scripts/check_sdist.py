@@ -1,8 +1,8 @@
 """Check actual source-archive contents without extracting or executing them."""
 import argparse
-from pathlib import Path, PurePosixPath
 import sys
 import tarfile
+from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = ('LICENSE', 'README.md', 'README.zh-CN.md', 'SECURITY.md', 'CONTRIBUTING.md',

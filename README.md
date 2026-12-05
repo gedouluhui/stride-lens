@@ -1,6 +1,10 @@
 # StrideLens
 
 [![CI](https://github.com/gedouluhui/stride-lens/actions/workflows/ci.yml/badge.svg)](https://github.com/gedouluhui/stride-lens/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/tag/gedouluhui/stride-lens?label=release&sort=semver)](https://github.com/gedouluhui/stride-lens/releases)
+[![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://github.com/gedouluhui/stride-lens/blob/main/pyproject.toml)
+[![License](https://img.shields.io/github/license/gedouluhui/stride-lens)](LICENSE)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/gedouluhui/stride-lens/badge)](https://securityscorecards.dev/viewer/?uri=github.com/gedouluhui/stride-lens)
 
 **Your tensors can share storage without sharing a single element. See the difference.**
 

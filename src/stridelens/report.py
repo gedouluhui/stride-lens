@@ -1,9 +1,9 @@
 """Self-contained report rendering and atomic, non-overwriting output."""
-from importlib.resources import files
 import json
 import os
-from pathlib import Path
 import tempfile
+from importlib.resources import files
+from pathlib import Path
 
 from .schema import validate_snapshot
 

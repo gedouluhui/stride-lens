@@ -6,9 +6,9 @@ installed browser with --channel msedge. A missing runtime is an error, not a sk
 import argparse
 import hashlib
 import json
-from pathlib import Path
 import sys
 import tempfile
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT / 'src'))
 def run(channel):
     import torch
     from playwright.sync_api import sync_playwright
+
     from stridelens import capture, write_report
 
     checks = []
@@ -47,8 +48,8 @@ def run(channel):
                                                   reduced_motion='no-preference', accept_downloads=True)
                     page = context.new_page()
                     errors, external = [], []
-                    page.on('pageerror', lambda error: errors.append(str(error)))
-                    page.on('request', lambda req: external.append(req.url) if req.url.startswith(('http:', 'https:')) else None)
+                    page.on('pageerror', lambda error, sink=errors: sink.append(str(error)))
+                    page.on('request', lambda req, sink=external: sink.append(req.url) if req.url.startswith(('http:', 'https:')) else None)
                     try:
                         page.goto(report.as_uri())
                         prefix = str(width) + ':'

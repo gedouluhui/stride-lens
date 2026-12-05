@@ -4,6 +4,7 @@ import unittest
 import warnings
 
 import torch
+
 from stridelens import capture, validate_snapshot
 
 
@@ -84,7 +85,7 @@ class ReviewRegressions(unittest.TestCase):
 
     def test_named_view_error_does_not_invent_stride_cause(self):
         if not hasattr(torch.Tensor, 'refine_names'):
-            self.skipTest('experimental named tensors are unavailable in torch %s' % torch.__version__)
+            self.skipTest(f'experimental named tensors are unavailable in torch {torch.__version__}')
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
             x = torch.ones(2).refine_names('N')
