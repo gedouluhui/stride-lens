@@ -28,6 +28,26 @@ class Parser(argparse.ArgumentParser):
             raise BrokenPipeError('cannot write stdout')
 
 
+def _summarize(snapshot):
+    """What the snapshot found, in the space of a terminal line.
+
+    The report is the product; this view answers the question a reader actually has:
+    how many pairs share memory, and by how much.
+    """
+    tensors = snapshot.get('tensors') or []
+    pairs = snapshot.get('pairs') or []
+    # 'overlap' is the string 'yes'/'no', not a boolean: a truthiness test counts every pair.
+    overlapping = [pair for pair in pairs if pair.get('overlap') == 'yes']
+    lines = [f"{len(tensors)} tensors, {len(pairs)} pairs compared, "
+             f"{len(overlapping)} overlapping"]
+    for pair in overlapping[:3]:
+        lines.append(f"  {pair.get('a')} <-> {pair.get('b')}: "
+                     f"{pair.get('overlap_bytes')} bytes, basis {pair.get('basis')}")
+    if len(overlapping) > 3:
+        lines.append(f"  ... {len(overlapping) - 3} more in the report")
+    return '\n'.join(lines) + '\n'
+
+
 def main(argv=None) -> int:
     parser = Parser(description='Read-only tensor layout evidence. No server or model needed.')
     parser.add_argument('--version', action='version', version='stridelens ' + __version__)
@@ -35,6 +55,8 @@ def main(argv=None) -> int:
     demo = commands.add_parser('demo', help='generate an offline report from real synthetic CPU tensors')
     demo.add_argument('--out', default='stridelens-demo.html')
     demo.add_argument('--json', dest='json_out')
+    demo.add_argument('--summary', action='store_true',
+                      help='print what the snapshot found instead of only the status line')
     render = commands.add_parser('render', help='render a saved snapshot without importing PyTorch')
     render.add_argument('input')
     render.add_argument('--out', required=True)
@@ -64,7 +86,9 @@ def main(argv=None) -> int:
         if args.command == 'demo' and args.json_out:
             atomic_write(args.json_out, json.dumps(snapshot, indent=2, ensure_ascii=True, allow_nan=False) + '\n', overwrite=args.force)
         # Keep status ASCII-only for Windows consoles; supplied paths need not be echoed.
-        if not _write(sys.stdout, 'Report written. Open the HTML file locally; it makes no network requests.\n'):
+        status = ('Report written. Open the HTML file locally; it makes no network requests.\n'
+                  if not getattr(args, 'summary', False) else _summarize(snapshot))
+        if not _write(sys.stdout, status):
             print('stridelens: could not write status to stdout', file=sys.stderr)
             return 2
         return 0

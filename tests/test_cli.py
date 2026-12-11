@@ -68,6 +68,18 @@ class CliTests(unittest.TestCase):
             result = run_cli(args + ['--force'], d)
             self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_summary_counts_only_pairs_the_report_calls_overlapping(self):
+        with tempfile.TemporaryDirectory() as d:
+            result = run_cli(['demo', '--out', 'demo.html', '--json', 'demo.json', '--summary'], d)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            snapshot = json.loads(Path(d, 'demo.json').read_text(encoding='utf-8'))
+            expected = sum(1 for pair in snapshot['pairs'] if pair['overlap'] == 'yes')
+            self.assertNotEqual(expected, len(snapshot['pairs']),
+                                'this test is worthless if every pair overlaps')
+            self.assertIn(f"{len(snapshot['tensors'])} tensors, "
+                          f"{len(snapshot['pairs'])} pairs compared, {expected} overlapping",
+                          result.stdout)
+
     def test_invalid_and_missing_input_fail_without_output(self):
         with tempfile.TemporaryDirectory() as d:
             for content in [b'{}', b'not JSON', b'\xff', b'[' * 2000, b' ' * (4 * 1024 * 1024 + 1)]:
