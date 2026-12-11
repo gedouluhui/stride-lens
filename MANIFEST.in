@@ -3,6 +3,7 @@ recursive-include .github/ISSUE_TEMPLATE *.md
 include scripts/verify.py scripts/check_sdist.py scripts/check_docs.py scripts/check_browser.py
 recursive-include examples *.py
 include docs/demo.html docs/demo.json
+recursive-include docs/assets *.svg *.txt
 recursive-include src/stridelens *.py *.html
 recursive-include tests *.py
 prune artifacts
