@@ -9,6 +9,11 @@ from . import __version__
 from .report import atomic_write, write_report
 from .schema import MAX_JSON_BYTES
 
+_EXAMPLES = """examples:
+  stridelens demo --out report.html --summary
+  stridelens render snapshot.json --out report.html
+"""
+
 
 def _write(stream, text) -> bool:
     try:
@@ -49,7 +54,11 @@ def _summarize(snapshot):
 
 
 def main(argv=None) -> int:
-    parser = Parser(description='Read-only tensor layout evidence. No server or model needed.')
+    parser = Parser(
+        prog='stridelens',
+        description='Read-only tensor layout evidence. No server or model needed.',
+        epilog=_EXAMPLES,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--version', action='version', version='stridelens ' + __version__)
     commands = parser.add_subparsers(dest='command', required=True)
     demo = commands.add_parser('demo', help='generate an offline report from real synthetic CPU tensors')
