@@ -1,0 +1,8 @@
+$ python -m stridelens demo --out report.html --json report.json --summary
+7 tensors, 21 pairs compared, 9 overlapping
+  base <-> transpose: 48 bytes, basis enumerated_bytes
+  base <-> even columns: 24 bytes, basis enumerated_bytes
+  base <-> odd columns: 24 bytes, basis enumerated_bytes
+  ... 6 more in the report
+# exit 0: every pair compared for shared bytes
+

@@ -6,6 +6,12 @@
 [![License](https://img.shields.io/github/license/gedouluhui/stride-lens)](LICENSE)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/gedouluhui/stride-lens/badge)](https://securityscorecards.dev/viewer/?uri=github.com/gedouluhui/stride-lens)
 
+
+
+![Recorded terminal session](docs/assets/demo.svg)
+
+*The demo captures a small model, its transposes and its column views, then compares every pair for byte-level overlap. Nine of the twenty-one pairs read the same bytes; the rest are independent copies. Paths shortened; every other character is the recorded output. Raw transcript: [docs/assets/demo.txt](docs/assets/demo.txt).*
+
 **Your tensors can share storage without sharing a single element. See the difference.**
 
 StrideLens reads real PyTorch CPU tensors and produces a self-contained, interactive layout report. Trace an index to its storage-relative byte offset, see broadcast aliases, compare slices, and inspect actual `view()` attempts. No model is required; GPU, API key, server, and remote assets are not used.
